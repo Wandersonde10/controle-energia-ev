@@ -1,0 +1,48 @@
+CONTROLE DE ENERGIA EV — VERSÃO 2
+
+FUNCIONALIDADES
+- Registro de recargas por data e kWh.
+- Faturas por mês de referência, com leitura anterior/atual, kWh total, valor total e subtotal de energia.
+- Associação das recargas ao ciclo da fatura: data > leitura anterior e <= leitura atual.
+- Divisão proporcional de custos entre carro e casa.
+- Alternância entre base de cálculo pelo valor total ou subtotal de energia.
+- Resumo anual por mês de referência.
+- Backup manual JSON, CSV de recargas e restauração.
+- Integração Google Drive preparada: conexão OAuth, envio manual, restauração do backup mais recente e envio automático após alterações enquanto o app estiver aberto e conectado.
+- PWA instalável e cache offline após primeira visita.
+
+CÁLCULO
+A taxa por kWh é base escolhida (valor total ou subtotal de energia) dividida pelo consumo total faturado. O custo atribuído ao carro é kWh registrados no ciclo x taxa média. O restante é atribuído à residência. Isso é uma estimativa proporcional; tarifas fixas e componentes não proporcionais podem exigir tratamento separado.
+O subtotal opcional só pode ser usado se preenchido na fatura. Se não houver subtotal, o app usa o valor total.
+Recargas na data exata da leitura atual entram no ciclo que termina nessa data. Confira se a distribuidora considera essa convenção para sua instalação.
+
+INSTALAÇÃO ANDROID
+1. Publique todos os arquivos desta pasta em um endereço HTTPS. O PWA não pode ser instalado diretamente pelo arquivo local nem pelo ZIP.
+2. No Chrome Android, abra o endereço HTTPS.
+3. Menu ⋮ > Instalar app (ou Adicionar à tela inicial).
+4. Abra o ícone instalado. Faça um backup manual inicial.
+
+PUBLICAÇÃO SIMPLES COM GITHUB PAGES
+1. Crie/acesse uma conta em github.com.
+2. Crie um repositório público, por exemplo controle-energia-ev.
+3. Envie os quatro arquivos: index.html, manifest.webmanifest, sw.js e icon.svg.
+4. Em Settings > Pages, selecione Deploy from a branch, branch main e pasta /(root), salve.
+5. Aguarde a URL HTTPS publicada e abra-a no Chrome do Android.
+Não compartilhe dados da sua conta ou senha com terceiros.
+
+ATIVAR GOOGLE DRIVE
+1. Em console.cloud.google.com, crie um projeto.
+2. Ative Google Drive API.
+3. Configure Google Auth Platform / OAuth consent screen (External, se for conta pessoal) e cadastre seu e-mail como usuário de teste enquanto o app estiver em teste.
+4. Crie OAuth Client ID do tipo Web application.
+5. Em Authorized JavaScript origins, adicione a origem HTTPS exata do app (ex.: https://SEU-USUARIO.github.io).
+6. Copie o Client ID para o campo "ID do cliente OAuth do Google" dentro do app e toque Conectar Google Drive.
+7. Autorize o acesso. Depois use "Fazer backup agora". Com conexão ativa, novas alterações disparam backup automático após breve espera.
+O escopo usado é drive.file, limitado aos arquivos que o app cria/abre. A conexão OAuth pode expirar e exigir nova autorização. O backup automático só ocorre enquanto o app está aberto, com internet e autorização válida; não é uma tarefa garantida em segundo plano quando o app está fechado.
+
+SEGURANÇA E LIMITAÇÕES
+- Os dados de trabalho ficam no armazenamento local do navegador do aparelho. Limpar dados do Chrome pode apagá-los; faça backup.
+- Google Drive exige configuração e autorização do proprietário da conta; não vem pré-conectado.
+- Esta versão não sincroniza em tempo real entre vários celulares.
+- Guarde pelo menos uma cópia manual separada.
+- O app não lê automaticamente o medidor nem a fatura PDF; os dados são digitados pelo usuário.

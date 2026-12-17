@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#176b4d"><meta name="description" content="Controle de recargas e divisão dos custos de energia do carro elétrico e da residência.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Controle de Energia EV</title>
+<style>
+:root{--g:#176b4d;--pale:#e8f4ee;--bg:#f3f7f4;--line:#dce6df;--ink:#1b2821;--muted:#66766d;--red:#a33b3b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--g);color:white;padding:18px 16px}header>div,main{max-width:920px;margin:auto}header h1{font-size:20px;margin:0}header p{font-size:12px;color:#d9eee3;margin:4px 0 0}
+main{padding:14px 12px 60px}nav{display:flex;gap:7px;overflow:auto;margin-bottom:14px}nav button,button{border:1px solid var(--line);border-radius:10px;background:white;padding:10px 13px;font:600 14px system-ui;white-space:nowrap;color:var(--ink)}nav button.active,.primary{background:var(--g);border-color:var(--g);color:white}
+.tab{display:none}.tab.active{display:block}.card{background:white;border:1px solid var(--line);border-radius:15px;padding:15px;margin-bottom:13px}.card h2{font-size:16px;margin:0 0 10px}
+label{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}input,select{width:100%;padding:11px;border:1px solid #cbd8cf;border-radius:9px;background:white;color:var(--ink);font:inherit}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}.metric{background:var(--pale);border-radius:11px;padding:12px;min-width:0}.metric small{display:block;color:var(--muted);font-size:12px}.metric b{display:block;font-size:19px;margin-top:4px;overflow-wrap:anywhere}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}.muted{font-size:12px;color:var(--muted);line-height:1.45}.notice{background:#fff6df;border:1px solid #f0dfad;color:#66521c;padding:11px;border-radius:10px;font-size:12px;line-height:1.5}.success{background:#e8f4ee;border:1px solid #c8e2d2;color:#20583e;padding:10px;border-radius:10px;font-size:12px}
+.item{padding:11px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.itemtop{display:flex;align-items:center;justify-content:space-between;gap:8px}.danger{color:var(--red);border-color:#e8caca}table{border-collapse:collapse;width:100%;font-size:12px}td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}th{color:var(--muted)}.tablewrap{overflow:auto}.empty{padding:15px;color:var(--muted);font-size:13px;text-align:center}.pill{font-size:11px;background:var(--pale);color:var(--g);border-radius:30px;padding:4px 8px}
+@media(min-width:650px){.grid{grid-template-columns:repeat(4,1fr)}}
+</style>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+<header><div><h1>⚡ Controle de Energia EV</h1><p>Recargas, faturas e divisão dos custos da casa e do carro</p></div></header>
+<main>
+<nav>
+<button class="active" data-tab="resumo">Resumo</button><button data-tab="recargas">Recargas</button><button data-tab="faturas">Faturas</button><button data-tab="backup">Backup</button>
+</nav>
+<section id="resumo" class="tab active">
+<div class="card"><h2>Resumo anual</h2><div class="form"><div><label>Ano</label><select id="year"></select></div><div><label>Base do cálculo</label><select id="basis"><option value="total">Valor total da fatura</option><option value="energy">Somente subtotal de energia</option></select></div></div>
+<div class="grid"><div class="metric"><small>Energia do carro</small><b id="rk">0 kWh</b></div><div class="metric"><small>Custo atribuído ao carro</small><b id="rc">R$ 0,00</b></div><div class="metric"><small>Custo atribuído à casa</small><b id="rh">R$ 0,00</b></div><div class="metric"><small>Faturas no ano</small><b id="rb">0</b></div></div></div>
+<div class="card"><h2>Detalhamento por mês de referência</h2><div id="summary" class="tablewrap"></div></div>
+<div class="notice">As recargas são associadas ao ciclo de leitura: depois da leitura anterior e até a leitura atual. O custo é rateado pela proporção de kWh do carro sobre o consumo faturado. Se as recargas do ciclo superarem o consumo da fatura, confira os registros e as datas.</div>
+</section>
+<section id="recargas" class="tab">
+<div class="card"><h2>Registrar recarga</h2><div class="form"><div><label>Data da recarga</label><input type="date" id="cd"></div><div><label>Energia carregada (kWh)</label><input type="number" id="ck" min="0" step=".01" placeholder="Ex.: 24,50"></div></div><div class="actions"><button class="primary" id="addc">Salvar recarga</button></div><p class="muted">Registre o valor indicado pelo carregador/medidor, não uma estimativa de autonomia.</p></div>
+<div class="card"><h2>Histórico de recargas</h2><div id="charges"></div></div>
+</section>
+<section id="faturas" class="tab">
+<div class="card"><h2>Fechamento da fatura</h2><div class="form">
+<div><label>Mês de referência</label><input type="month" id="ref"></div><div><label>Valor total da fatura (R$)</label><input type="number" id="val" min="0" step=".01"></div>
+<div><label>Leitura anterior</label><input type="date" id="from"></div><div><label>Leitura atual</label><input type="date" id="to"></div>
+<div><label>Consumo faturado (kWh)</label><input type="number" id="total" min="0" step=".01"></div><div><label>Subtotal de energia (R$)</label><input type="number" id="energy" min="0" step=".01" placeholder="Opcional"></div>
+</div><div class="actions"><button class="primary" id="addb">Salvar fatura</button></div><p class="muted">O subtotal de energia permite comparar o custo sem itens não relacionados diretamente ao consumo. Escolha a base do cálculo na tela Resumo.</p></div>
+<div class="card"><h2>Faturas cadastradas</h2><div id="bills"></div></div>
+</section>
+<section id="backup" class="tab">
+<div class="card"><h2>Backup manual</h2><div class="actions"><button class="primary" id="export">Exportar backup JSON</button><button id="csv">Exportar recargas CSV</button></div><label>Restaurar arquivo de backup</label><input type="file" id="file" accept=".json,application/json"><p class="muted">A restauração substitui os dados atuais. Exporte um backup antes de restaurar.</p></div>
+<div class="card"><h2>Google Drive — backup automático</h2>
+<p class="muted">Para ativar, é necessário criar um ID de cliente OAuth no Google Cloud e autorizar este endereço do aplicativo. Depois disso, o aplicativo poderá criar uma cópia no seu Drive sempre que houver alterações enquanto estiver aberto e conectado.</p>
+<label>ID do cliente OAuth do Google</label><input id="clientId" placeholder="...apps.googleusercontent.com">
+<div class="actions"><button class="primary" id="connect">Conectar Google Drive</button><button id="driveBackup">Fazer backup agora</button><button id="driveRestore">Restaurar backup mais recente</button></div>
+<p id="driveStatus" class="muted">Google Drive não conectado.</p>
+<div class="notice">A sincronização automática não executa em segundo plano quando o navegador/app está totalmente fechado. Para maior segurança, mantenha também backups manuais. O acesso usa permissão limitada a arquivos criados por este aplicativo.</div>
+</div>
+<div class="card"><h2>Armazenamento neste aparelho</h2><p id="info" class="muted"></p><button class="danger" id="clear">Apagar todos os dados locais</button></div>
+</section>
+</main>
+<script>
+const KEY='energiaEV_data_v2',CFG='energiaEV_google_client',MONTHS=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+let db;try{db=JSON.parse(localStorage.getItem(KEY))||{charges:[],bills:[]}}catch(e){db={charges:[],bills:[]}}
+let tokenClient=null,accessToken=null,backupTimer=null;
+const $=id=>document.getElementById(id),num=v=>Number(String(v||'0').replace(',','.'))||0;
+const cash=v=>(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),kfmt=v=>(v||0).toLocaleString('pt-BR',{maximumFractionDigits:2})+' kWh';
+const dateBR=s=>s?s.split('-').reverse().join('/'):'—';
+function persist(){localStorage.setItem(KEY,JSON.stringify(db));render();scheduleDriveBackup()}
+function chargesInCycle(b){return db.charges.filter(c=>c.date>b.from&&c.date<=b.to).reduce((s,c)=>s+c.kwh,0)}
+function calc(b){let carKwh=chargesInCycle(b),rateBase=$('basis')?.value==='energy'&&b.energy!==null?b.energy:b.value,rate=b.kwh>0?rateBase/b.kwh:0,carCost=carKwh*rate;return {carKwh,carCost,homeKwh:Math.max(0,b.kwh-carKwh),homeCost:Math.max(0,rateBase-carCost),rateBase,over:carKwh>b.kwh}}
+document.querySelectorAll('nav button').forEach(btn=>btn.onclick=()=>{document.querySelectorAll('nav button,.tab').forEach(x=>x.classList.remove('active'));btn.classList.add('active');$(btn.dataset.tab).classList.add('active')});
+$('cd').value=new Date().toISOString().slice(0,10);$('ref').value=new Date().toISOString().slice(0,7);$('clientId').value=localStorage.getItem(CFG)||'';
+$('addc').onclick=()=>{let date=$('cd').value,k=num($('ck').value);if(!date||k<=0)return alert('Informe a data e um valor de kWh maior que zero.');db.charges.push({id:crypto.randomUUID(),date,kwh:k});db.charges.sort((a,b)=>a.date.localeCompare(b.date));$('ck').value='';persist()};
+$('addb').onclick=()=>{let b={id:crypto.randomUUID(),ref:$('ref').value,value:num($('val').value),from:$('from').value,to:$('to').value,kwh:num($('total').value),energy:$('energy').value.trim()===''?null:num($('energy').value)};if(!b.ref||!b.from||!b.to||b.to<=b.from||b.value<=0||b.kwh<=0)return alert('Preencha referência, datas, valor e consumo. A leitura atual deve ser posterior à anterior.');if(b.energy!==null&&b.energy>b.value)return alert('O subtotal de energia não pode ser maior que o valor total da fatura.');let i=db.bills.findIndex(x=>x.ref===b.ref);if(i>=0){if(!confirm('Já existe fatura desta referência. Substituir?'))return;db.bills[i]=b}else db.bills.push(b);db.bills.sort((a,b)=>a.ref.localeCompare(b.ref));persist();['val','from','to','total','energy'].forEach(x=>$(x).value='')};
+function render(){
+$('charges').innerHTML=db.charges.length?db.charges.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(c=>`<div class="item"><div class="itemtop"><span><b>${dateBR(c.date)}</b> — ${kfmt(c.kwh)}</span><button class="danger" onclick="delCharge('${c.id}')">Excluir</button></div></div>`).join(''):'<div class="empty">Nenhuma recarga cadastrada.</div>';
+$('bills').innerHTML=db.bills.length?db.bills.slice().sort((a,b)=>b.ref.localeCompare(a.ref)).map(b=>{let c=calc(b);return `<div class="item"><div class="itemtop"><b>${MONTHS[+b.ref.slice(5)-1]}/${b.ref.slice(0,4)}</b><span class="pill">${cash(c.carCost)} carro</span></div><div class="muted">Leitura ${dateBR(b.from)} a ${dateBR(b.to)} · ${kfmt(b.kwh)} faturados · conta ${cash(b.value)}</div><div class="actions"><button class="danger" onclick="delBill('${b.id}')">Excluir fatura</button></div></div>`}).join(''):'<div class="empty">Nenhuma fatura cadastrada.</div>';
+let years=[...new Set([...db.bills.map(b=>b.ref.slice(0,4)),String(new Date().getFullYear())])].sort();let old=$('year').value;$('year').innerHTML=years.map(y=>`<option>${y}</option>`).join('');$('year').value=years.includes(old)?old:String(new Date().getFullYear());
+let bs=db.bills.filter(b=>b.ref.startsWith($('year').value)),sumK=0,sumCar=0,sumHome=0;
+bs.forEach(b=>{let c=calc(b);sumK+=c.carKwh;sumCar+=c.carCost;sumHome+=c.homeCost});
+$('rk').textContent=kfmt(sumK);$('rc').textContent=cash(sumCar);$('rh').textContent=cash(sumHome);$('rb').textContent=bs.length;
+$('summary').innerHTML=bs.length?'<table><thead><tr><th>Referência</th><th>kWh carro</th><th>Custo carro</th><th>Custo casa</th></tr></thead><tbody>'+bs.map(b=>{let c=calc(b);return `<tr><td>${MONTHS[+b.ref.slice(5)-1]}/${b.ref.slice(0,4)}</td><td>${kfmt(c.carKwh)}</td><td>${cash(c.carCost)}</td><td>${cash(c.homeCost)}</td></tr>`}).join('')+'</tbody></table>':'<div class="empty">Cadastre faturas para visualizar o resumo.</div>';
+$('info').textContent=db.charges.length+' recargas e '+db.bills.length+' faturas salvas localmente neste aparelho.'}
+$('year').onchange=render;$('basis').onchange=render;
+window.delCharge=id=>{if(confirm('Excluir esta recarga?')){db.charges=db.charges.filter(c=>c.id!==id);persist()}};
+window.delBill=id=>{if(confirm('Excluir esta fatura?')){db.bills=db.bills.filter(b=>b.id!==id);persist()}};
+function download(name,content,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
+function backupObject(){return {app:'Controle de Energia EV',version:2,createdAt:new Date().toISOString(),data:db}}
+$('export').onclick=()=>download('backup-controle-energia-ev-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(backupObject(),null,2),'application/json');
+$('csv').onclick=()=>download('recargas-energia-ev.csv','\ufeffData; kWh carregados\n'+db.charges.map(c=>c.date+';'+String(c.kwh).replace('.',',')).join('\n'),'text/csv;charset=utf-8');
+$('file').onchange=async e=>{try{let obj=JSON.parse(await e.target.files[0].text()),v=obj.data||obj;if(!Array.isArray(v.charges)||!Array.isArray(v.bills))throw Error();if(confirm('Substituir todos os dados atuais pelo backup selecionado?')){db=v;persist();alert('Backup restaurado com sucesso.')}}catch(err){alert('Arquivo inválido ou incompatível.')}e.target.value=''};
+$('clear').onclick=()=>{if(confirm('Apagar permanentemente todas as recargas e faturas deste aparelho?')){db={charges:[],bills:[]};persist()}};
+function driveStatus(t){$('driveStatus').textContent=t}
+function initGoogle(){let id=$('clientId').value.trim();if(!id){driveStatus('Informe primeiro o ID do cliente OAuth.');return false}localStorage.setItem(CFG,id);if(!window.google?.accounts?.oauth2){driveStatus('Biblioteca de autenticação Google ainda carregando. Tente novamente em alguns segundos.');return false}tokenClient=google.accounts.oauth2.initTokenClient({client_id:id,scope:'https://www.googleapis.com/auth/drive.file',callback:resp=>{if(resp.error){driveStatus('Falha na autorização: '+resp.error);return}accessToken=resp.access_token;driveStatus('Google Drive conectado nesta sessão.');uploadDriveBackup()}});tokenClient.requestAccessToken();return true}
+$('connect').onclick=initGoogle;
+async function driveFetch(url,opts={}){let r=await fetch(url,{...opts,headers:{...(opts.headers||{}),Authorization:'Bearer '+accessToken}});if(!r.ok)throw Error('Google Drive respondeu HTTP '+r.status);return r}
+async function uploadDriveBackup(){if(!accessToken){driveStatus('Conecte o Google Drive primeiro.');return}try{let meta={name:'Controle-Energia-EV-backup-'+new Date().toISOString().slice(0,10)+'.json',mimeType:'application/json',appProperties:{app:'controle-energia-ev'}};let boundary='ev_backup_boundary';let body='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+boundary+'\r\nContent-Type: application/json\r\n\r\n'+JSON.stringify(backupObject())+'\r\n--'+boundary+'--';await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});driveStatus('Backup enviado ao Google Drive em '+new Date().toLocaleString('pt-BR'));}catch(e){driveStatus('Não foi possível enviar o backup: '+e.message)}}
+$('driveBackup').onclick=()=>{if(!accessToken){driveStatus('Conecte o Google Drive primeiro.');return}uploadDriveBackup()};
+$('driveRestore').onclick=async()=>{if(!accessToken){driveStatus('Conecte o Google Drive primeiro.');return}try{let q=encodeURIComponent("name contains 'Controle-Energia-EV-backup-' and trashed=false");let r=await driveFetch('https://www.googleapis.com/drive/v3/files?q='+q+'&orderBy=createdTime desc&pageSize=1&fields=files(id,name,createdTime)');let j=await r.json();if(!j.files?.length){driveStatus('Nenhum backup encontrado no Drive.');return}let f=j.files[0];if(!confirm('Restaurar o backup '+f.name+'? Os dados atuais serão substituídos.'))return;let rr=await driveFetch('https://www.googleapis.com/drive/v3/files/'+f.id+'?alt=media');let obj=await rr.json(),v=obj.data||obj;if(!Array.isArray(v.charges)||!Array.isArray(v.bills))throw Error('Backup inválido');db=v;localStorage.setItem(KEY,JSON.stringify(db));render();driveStatus('Backup restaurado do Drive: '+f.name)}catch(e){driveStatus('Falha ao restaurar: '+e.message)}};
+function scheduleDriveBackup(){if(!accessToken)return;clearTimeout(backupTimer);backupTimer=setTimeout(uploadDriveBackup,2500)}
+render();
+if('serviceWorker'in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>
